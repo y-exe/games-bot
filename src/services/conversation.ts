@@ -1,6 +1,7 @@
 import {buttonLifetimeMs} from '../commands/policy.js';
 import {UserError} from '../errors.js';
 import type { TextBasedChannel } from 'discord.js';
+import { DiscordAPIError } from 'discord.js';
 import { cachedFetch, deepseek } from './network.js';
 
 export const summaryMinutes=[10,30,60] as const;
@@ -30,7 +31,12 @@ async function fetchSnapshot(channel:TextBasedChannel,now:number,minutes:Summary
   let before=String(((BigInt(until)-1_420_070_400_000n)<<22n)+((1n<<22n)-1n)),limited=false;
   for(let page=0;page<2;page++) {
     requireSummaryConnection(channel);
-    const batch=await channel.messages.fetch({limit:100,before});
+    let batch;
+    try {batch=await channel.messages.fetch({limit:100,before});}
+    catch(e) {
+      if(e instanceof DiscordAPIError&&e.code===50001)throw new UserError('このチャンネルの履歴を読めません。Botに「チャンネルを見る」「メッセージ履歴を読む」権限を付与してください。');
+      throw e;
+    }
     requireSummaryConnection(channel);
     const values=[...batch.values()];
     messages.push(...values.filter(m=>m.createdTimestamp>after&&m.createdTimestamp<=until));

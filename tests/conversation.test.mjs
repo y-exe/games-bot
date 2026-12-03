@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createConversationSummarizer, conversationHistory, parseSummaryMinutes, summaryRanges } from '../src/services/conversation.ts';
 import { summaryAction, summaryCard, summaryAskModal, summaryAnswerCard } from '../src/ui/summary.ts';
 import { slashCommands } from '../src/commands/definitions.ts';
+import { DiscordAPIError } from 'discord.js';
 
 const now = Date.now();
 const message = (minutes, content, bot = false) => ({ id: String((BigInt(now - minutes * 60_000) - 1420070400000n) << 22n), createdTimestamp: now - minutes * 60_000, content, author: { id: '123', bot } });
@@ -170,4 +171,12 @@ test('質問回答は要約と同じ取得結果を再利用し、会話デー�
   assert.match(prompts[0].limits.system, /短い文章で質問に答えて/);
   assert.doesNotMatch(prompts[0].limits.system, /箇条書きを-で開始/);
   await assert.rejects(prompted.answer(channel('summary-ask-empty-test', []), 10, now, '質問'), /質問できる会話はありません/);
+});
+
+test('履歴取得がMissing Accessなら権限不足の案内に変換する',async()=>{
+  const target=channel('summary-missing-access-test',[message(1,'会話')]);
+  target.client={isReady:()=>true};
+  target.messages.fetch=async()=>{throw new DiscordAPIError({message:'Missing Access',code:50001},50001,403,'GET','https://discord.com/api/v10/channels/123/messages',{files:{},body:{}});};
+  const summarize=createConversationSummarizer(async()=>'- 要約');
+  await assert.rejects(summarize(target,false,10,now),error=>error.name==='UserError'&&/履歴を読めません/.test(error.message));
 });

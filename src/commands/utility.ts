@@ -1,6 +1,6 @@
 import {help} from './help.js';
 import {UserError} from '../errors.js';
-import { PermissionFlagsBits, type ButtonInteraction, type ModalSubmitInteraction, ComponentType, MessageFlags, ButtonStyle,ButtonBuilder, type SelectMenuModalData } from 'discord.js';
+import { PermissionFlagsBits, type ButtonInteraction, type ModalSubmitInteraction, ComponentType, MessageFlags, ButtonStyle,ButtonBuilder, type SelectMenuModalData, type Guild } from 'discord.js';
 import { card, row, button } from '../ui/cards.js';
 import { emoji } from '../ui/emojis.js';
 import {publicBadgeNames,accountAgeBadge,serverBoostBadge} from '../ui/badges.js';
@@ -17,6 +17,11 @@ import {settings} from '../config.js';
 import {suddenDeath} from '../ui/sudden-death.js';
 import {toggleAllowedChannel} from '../services/channels.js';
 import {exchangeInput,exchangeQuote} from '../services/exchange.js';
+export function requireSummaryHistory(guild:Guild|null,channelId:string) {
+  const permissions=guild?.members.me?.permissionsIn(channelId);
+  if(!permissions?.has(PermissionFlagsBits.ViewChannel|PermissionFlagsBits.ReadMessageHistory))throw new UserError('Botに「チャンネルを見る」と「メッセージ履歴を読む」権限を付与してください。');
+}
+
 export async function syncCommands(ctx:Context) {
   const owner=ctx.user.id===settings.ownerId;
   if(!owner&&!ctx.admin)throw new UserError('コマンド同期はBot所有者またはサーバー管理者のみ実行できます。');
@@ -142,7 +147,7 @@ export async function utility(name:string,ctx:Context,store:Store,allowed:Set<st
   }
   if(name==='imakita') {
     const channel=ctx.channel;if(!channel||!('messages' in channel))throw new UserError('このチャンネルでは履歴を取得できません。');
-    if(!ctx.guild?.members.me?.permissionsIn(ctx.channelId).has(PermissionFlagsBits.ReadMessageHistory))throw new UserError('Botに「メッセージ履歴を読む」権限を付与してください。');
+    requireSummaryHistory(ctx.guild,ctx.channelId);
     const minutes=parseSummaryMinutes(ctx.slash?.options.getInteger('minutes')??ctx.args[0]??30);
     const summary=await conversationSummary(channel,false,minutes);
     return ctx.send(summaryCard(summary,ctx.user.id));
@@ -154,7 +159,7 @@ export async function handleSummary(i:ButtonInteraction) {
   const action=summaryAction(i.customId,i.user.id);
   if(action.ask)return i.showModal(summaryAskModal(i.user.id,action.minutes,action.at??Date.now()));
   if(!i.inCachedGuild()||!i.channel||!('messages' in i.channel))throw new UserError('このチャンネルでは履歴を取得できません。');
-  if(!i.guild.members.me?.permissionsIn(i.channelId).has(PermissionFlagsBits.ReadMessageHistory))throw new UserError('Botに「メッセージ履歴を読む」権限を付与してください。');
+  requireSummaryHistory(i.guild,i.channelId);
   if(summaryUpdates.has(i.message.id))throw new UserError('この要約を更新中です。表示が変わるまで少しお待ちください。');
   summaryUpdates.add(i.message.id);
   try {
@@ -171,7 +176,7 @@ export async function handleSummaryAsk(i:ModalSubmitInteraction) {
   const range=i.fields.fields.find(field=>field.customId==='range');
   const minutes=parseSummaryMinutes(range?.type===ComponentType.StringSelect?(range as SelectMenuModalData).values[0]:action.minutes);
   if(!i.inCachedGuild()||!i.channel||!i.channelId||!('messages' in i.channel))throw new UserError('このチャンネルでは履歴を取得できません。');
-  if(!i.guild.members.me?.permissionsIn(i.channelId).has(PermissionFlagsBits.ReadMessageHistory))throw new UserError('Botに「メッセージ履歴を読む」権限を付与してください。');
+  requireSummaryHistory(i.guild,i.channelId);
   const at=action.at??Date.now();
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const answer=await conversationAnswer(i.channel,minutes,at,question);
