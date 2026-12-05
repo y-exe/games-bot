@@ -694,3 +694,19 @@ test('実際のカスタム絵文字参照でも10×10のゲーム中・終了�
     }
   }finally{setEmojiMappings({});await h.games.close();}
 });
+
+test('Discordの503や期限切れで受付に失敗してもゲームは二次エラーを出さない',async()=>{
+  const h=harness(),s=h.session(),original=console.error;console.error=()=>{};
+  try {
+    for(const failure of [Object.assign(new Error('Service Unavailable'),{status:503}),Object.assign(new Error('Unknown interaction'),{code:10062})]) {
+      const i=h.interaction(s,'draw');i.deferUpdate=async()=>{throw failure;};
+      await h.games.handle(i);
+    }
+    assert.equal(h.notices.length,0);assert.equal(s.chess.drawOffer,undefined);
+    const i=h.interaction(s,'draw');
+    i.deferUpdate=async()=>{throw new Error('一時的な失敗');};
+    i.followUp=async()=>{throw Object.assign(new Error('応答不可'),{code:10062});};
+    await h.games.handle(i);
+    assert.equal(h.notices.length,0);
+  } finally {console.error=original;}
+});

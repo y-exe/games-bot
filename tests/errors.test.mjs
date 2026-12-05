@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { errorReport, UserError } from '../src/errors.ts';
-import {exceptionCards,replyWithError} from '../src/ui/errors.ts';
+import {exceptionCards,replyWithError,unavailableInteraction} from '../src/ui/errors.ts';
 import {settings} from '../src/config.ts';
 
 test('internal details stay in redacted logs and do not reach users', () => {
@@ -51,4 +51,16 @@ test('期限切れのinteractionへ再返信して二次エラーを起こさず
     await replyWithError({...expired,deferred:true,ephemeral:true,editReply:async()=>{replies++;}},new UserError('このボタンは期限切れです。'));
     assert.equal(replies,1);
   } finally {console.error=originalLog;settings.errorLogChannelId=originalChannel;}
+});
+
+test('Discordの5xxと期限切れコードは応答不能として扱い、二次エラーを報告しない',()=>{
+  const original=console.error;console.error=()=>{};
+  try {
+  assert.equal(unavailableInteraction(Object.assign(new Error('Service Unavailable'),{status:503})),true);
+  assert.equal(unavailableInteraction(Object.assign(new Error('Bad Gateway'),{status:502})),true);
+  assert.equal(unavailableInteraction(Object.assign(new Error('Unknown interaction'),{code:10062})),true);
+  assert.equal(unavailableInteraction(Object.assign(new Error('Invalid webhook token'),{code:50027})),true);
+  assert.equal(unavailableInteraction(new Error('処理エラー')),false);
+  assert.equal(exceptionCards(Object.assign(new Error('Service Unavailable'),{status:503}),'game:rock').unavailable,true);
+  } finally {console.error=original;}
 });

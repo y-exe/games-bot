@@ -9,7 +9,7 @@ import {card,button,row,type Status} from '../ui/cards.js';
 import {emoji,handEmojis} from '../ui/emojis.js';
 import {rewards,botRewards,othelloReward,chessReward} from '../data/rewards.js';
 import {formatAmount} from '../data/money.js';
-import {exceptionCard} from '../ui/errors.js';
+import {exceptionCard,unavailableInteraction} from '../ui/errors.js';
 import {requireButtonOwner} from '../commands/button-owner.js';
 import {ChessGame} from './chess.js';
 import {Minesweeper,mineLevel,mineLevels} from './minesweeper.js';
@@ -86,8 +86,9 @@ export class Games {
     const [,id,rev,rawAction]=i.customId.split(':');
     const [action,deadline]=rawAction?.split('~')??[];
     if(!id||!action)return;
-    await i.deferUpdate();
-    try { const work=()=>this.locked(id,async()=>{
+    try {
+      await i.deferUpdate();
+      const work=()=>this.locked(id,async()=>{
       const s=this.sessions.get(id);
       if(!s||s.phase==='finished')throw new UserError('この対戦は終了しています。新しいゲームを始めてください。');
       const actionTime=Date.now();
@@ -191,7 +192,7 @@ export class Games {
       if(!s.chess&&!['size','clock','next','prev'].includes(action))s.expires=Date.now()+playingTimeout(s.kind);
       if(s.chessClock)s.expires=s.chessClock.deadline();
       await this.save(s);await this.redraw(s);
-    }); await (['join','bot'].includes(action)?this.locked('recruiting',work):work()); } catch(e) { await i.followUp({...exceptionCard(e,`game:${action}`),flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral}); }
+    }); await (['join','bot'].includes(action)?this.locked('recruiting',work):work()); } catch(e) { if(unavailableInteraction(e))return; try{await i.followUp({...exceptionCard(e,`game:${action}`),flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral});}catch{console.error('ゲームのエラー通知を送信できませんでした。');}}
   }
   private async settleBoard(s: Session, reason='') {
     const game=s.board!; const winner=game.winner!;
