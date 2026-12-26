@@ -29,7 +29,7 @@ test('/helpは許可済みで公開・未許可で非公開になり、文字hel
   }
 });
 
-test('ヘルプは公開・非公開とも本人が元のカードを更新し、全ページで所有者とURLボタン配置を保つ',async()=>{
+test('ヘルプは公開・非公開とも本人が元のカードを更新し、全ページで所有者とDocsメニュー配置を保つ',async()=>{
   for(const ephemeral of [false,true])for(const category of ['home','games','economy','media','utility','all']) {
     const events=[];
     const i={customId:`help:${category}:owner`,user:{id:'owner'},
@@ -40,9 +40,11 @@ test('ヘルプは公開・非公開とも本人が元のカードを更新し�
     await handleHelp(i);assert.deepEqual(events,['ack','edit']);
     const buttons=controls(i.payload);
     assert.ok(buttons.filter(b=>b.custom_id).every(b=>b.custom_id.endsWith(':owner')));
-    assert.ok(buttons.some(b=>b.style===5&&b.url));
     const parts=data(i.payload).components[0].components,separator=parts.findIndex(c=>c.type===14);
-    assert.ok(parts.slice(0,separator).some(c=>c.type===1&&c.components.every(b=>b.style===5)));
+    const menus=parts.slice(0,separator).flatMap(c=>c.type===1?c.components:[]).filter(c=>c.type===25);
+    assert.equal(menus.length,1);
+    const items=menus[0].groups.flatMap(group=>group.components);
+    assert.ok(items.length>=2&&items.every(item=>item.style===3&&item.url.startsWith('https://github.com/y-exe/games-bot/')));
     assert.ok(parts.slice(separator+1).some(c=>c.type===1&&c.components.some(b=>b.custom_id)));
   }
 });

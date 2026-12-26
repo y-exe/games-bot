@@ -175,7 +175,8 @@ test('text2の縁取り削除や書式変更でカスタム化してもsquareを
     const d=studio.drafts.get(key);if(action==='up')d.selected=1;
     if(action==='setlayout') {
       i.customId=`txt:${key}:layout`;await studio.handle(i);
-      assert.equal(modal.components.map(row=>row.components[0]).find(field=>field.custom_id==='fit').value,square?'引伸':'維持');
+      const fitField=modal.components.map(row=>row.component).find(field=>field.custom_id==='fit');
+      assert.equal(fitField.options.find(option=>option.default).value,square?'stretch':'contain');
     }
     i.customId=`txt:${key}:${action}`;
     i.isButton=()=>!action.startsWith('set')&&!action.startsWith('new')&&action!=='font';

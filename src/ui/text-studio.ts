@@ -1,5 +1,6 @@
 import {ActionRowBuilder,ButtonStyle,StringSelectMenuBuilder} from 'discord.js';
 import {card,button,row,type CardRow} from './cards.js';
+import {menuAction,overflowRow} from './components.js';
 import {textFonts,textStyleFit,toCustomTextStyle,type TextStyle} from '../data/text-style.js';
 import {encodeTextStyle} from '../data/text-style-code.js';
 import {emoji} from './emojis.js';
@@ -37,8 +38,11 @@ export function textStudioCard(key:string,d:TextDraft) {
     rows.push(select(id('layer'),'編集するレイヤーを選択',s.layers.map((l,i)=>({label:`${i+1}. ${l.kind==='outline'?`縁取り · ${l.width}px`:`影 · ${l.x}, ${l.y} / ぼかし${l.blur}`} · ${l.color}`,value:String(i),default:d.selected===i}))),
       row(button(id('editlayer'),'選択した層を編集'),button(id('up'),'↑',ButtonStyle.Secondary,undefined,d.selected===0),button(id('down'),'↓',ButtonStyle.Secondary,undefined,d.selected>=s.layers.length-1),button(id('duplicate'),'複製'),button(id('delete'),'削除')));
   }
-  rows.push(row(button(id('generate'),'画像を生成',ButtonStyle.Success),button(id('save'),'保存'),button(id('share'),'共有カードを投稿'),button(id('library'),'保存一覧'),button(id('hub'),'種類を選び直す')));
-  rows.push(row(button(id('code'),'コードを表示'),...(d.templateId?[button(id('remove'),'このテンプレートを一覧から外す')]:[])));
+  rows.push(row(button(id('generate'),'画像を生成',ButtonStyle.Success),button(id('save'),'保存'),button(id('share'),'共有カードを投稿')));
+  rows.push(overflowRow({label:'その他の操作',items:[
+    menuAction('保存一覧',{customId:id('library')}),menuAction('種類を選び直す',{customId:id('hub')}),menuAction('コードを表示',{customId:id('code')}),
+    ...(d.templateId?[menuAction('テンプレートを一覧から外す',{customId:id('remove')})]:[]),
+  ]}) as never);
   return card('カスタムテキスト',info,'info',rows,undefined,d.preview?'attachment://text-preview.png':undefined);
 }
 export function textLibraryCard(key:string,d:TextDraft,entries:{id:string;name:string;total:string}[]) {

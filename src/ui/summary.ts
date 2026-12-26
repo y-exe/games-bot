@@ -1,6 +1,7 @@
 import {buttonLifetimeMs} from '../commands/policy.js';
 import {ButtonStyle,LabelBuilder,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle} from 'discord.js';
 import {card,row,button} from './cards.js';
+import {menuAction,overflowRow} from './components.js';
 import {summaryMinutes,parseSummaryMinutes,type ConversationSummary} from '../services/conversation.js';
 import {UserError} from '../errors.js';
 
@@ -34,9 +35,9 @@ export function summaryCard(result:ConversationSummary,owner:string) {
   const id=(action:string,range=minutes)=>`summary:${action}:${owner}:${range}:${at}`;
   const start=Math.floor((at-minutes*60_000)/1000),end=Math.floor(at/1000);
   const note=result.limited?'\n-# 投稿が多いため、この範囲の最新200件から要約しています。':'';
+  const rangeMenu=overflowRow({label:'要約する範囲',items:summaryMinutes.map(range=>menuAction(`${range}分${range===minutes?' ✓':''}`,{customId:id(detailed?'range-detail':'range-short',range)}))});
   return card(`今北産業 · 過去${minutes}分${detailed?'の詳細':''}`,`${result.text}${note}`,'info',[
-    row(...summaryMinutes.map(range=>button(id(detailed?'range-detail':'range-short',range),`${range}分`,range===minutes?ButtonStyle.Success:ButtonStyle.Secondary,undefined,range===minutes)),
-      button(id(detailed?'short':'detail'),detailed?'3行の要約に戻る':'さらに詳しく',ButtonStyle.Primary),
+    row(button(id(detailed?'short':'detail'),detailed?'3行の要約に戻る':'さらに詳しく',ButtonStyle.Primary),
       button(id('ask'),'話題について質問',ButtonStyle.Danger)),
-  ],`取得時点の対象: <t:${start}:t>〜<t:${end}:t> · 会話 ${result.count}件`);
+  ],`取得時点の対象: <t:${start}:t>〜<t:${end}:t> · 会話 ${result.count}件`,undefined,undefined,undefined,{bodyRows:[rangeMenu as never]});
 }

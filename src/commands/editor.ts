@@ -1,11 +1,12 @@
 import {UserError} from '../errors.js';
 import { randomUUID } from 'node:crypto';
-import { ActionRowBuilder, ButtonStyle, ComponentType, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle, type ButtonInteraction, type Client, type ModalSubmitInteraction } from 'discord.js';
+import { ButtonStyle, ComponentType, MessageFlags, PermissionFlagsBits, TextInputStyle, type ButtonInteraction, type Client, type ModalSubmitInteraction } from 'discord.js';
 import { card, button, row,legalFooter } from '../ui/cards.js';
 import { Context } from './context.js';
 import { emoji } from '../ui/emojis.js';
 import {buttonLifetimeMs} from './policy.js';
 import {trackInteractionButtons} from '../ui/button-expiry.js';
+import {colorPickerLabel,rawModal} from '../ui/components.js';
 
 interface Draft { owner:string; channelId:string; title:string; body:string; color:number; image?:string; targetId?:string; targetVersion?:number|null; expires:number; busy:boolean }
 interface PublishedEdit { id:string; title:string; channelId:string; at:number }
@@ -50,17 +51,19 @@ export class Editor {
     const [,key,action]=i.customId.split(':');const permission=i.memberPermissions?.has(PermissionFlagsBits.ManageMessages)??false;
     const d=this.check(key,i.user.id,i.channelId,permission);
     if(action==='edit'&&i.isButton()) {
-      const modal=new ModalBuilder().setCustomId(`editor:${key}:save`).setTitle('カードの内容を編集');
-      for(const [id,label,value,max,style] of [
-        ['title','タイトル',d.title,100,TextInputStyle.Short],['body','本文',d.body,3000,TextInputStyle.Paragraph],['color','アクセントカラー (#3498db)',`#${d.color.toString(16).padStart(6,'0')}`,7,TextInputStyle.Short],['image','画像URL（空欄で削除）',d.image??'',1000,TextInputStyle.Short],
-      ] as const)modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setValue(value).setMaxLength(max).setRequired(id!=='image').setStyle(style)));
-      return i.showModal(modal);
+      const input=(id:string,label:string,value:string,max:number,style:TextInputStyle)=>({type:1,components:[{type:4,custom_id:id,label,style:style===TextInputStyle.Paragraph?2:1,value,max_length:max,required:id!=='image'}]});
+      return i.showModal(rawModal(`editor:${key}:save`,'カードの内容を編集',[
+        input('title','タイトル',d.title,100,TextInputStyle.Short),
+        input('body','本文',d.body,3000,TextInputStyle.Paragraph),
+        colorPickerLabel('アクセントカラー','color',{default:d.color}),
+        input('image','画像URL（空欄で削除）',d.image??'',1000,TextInputStyle.Short),
+      ]) as never);
     }
     if(action==='save'&&i.isModalSubmit()) {
-      const color=i.fields.getTextInputValue('color');if(!/^#[a-f\d]{6}$/i.test(color))throw new UserError('カラーは #3498db のような6桁の色コードで指定してください。');
+      const color=(i.fields.getField('color') as unknown as {value?:number|null}).value??d.color;
       const image=i.fields.getTextInputValue('image').trim();if(image&&(!URL.canParse(image)||new URL(image).protocol!=='https:'))throw new UserError('画像URLは https:// から始まるURLを指定してください。');
       if(!i.fields.getTextInputValue('title').trim()||!i.fields.getTextInputValue('body').trim())throw new UserError('タイトルと本文に文字を入力してください。');
-      d.title=i.fields.getTextInputValue('title').trim();d.body=i.fields.getTextInputValue('body').trim();d.color=parseInt(color.slice(1),16);d.image=image||undefined;
+      d.title=i.fields.getTextInputValue('title').trim();d.body=i.fields.getTextInputValue('body').trim();d.color=((color%16777216)+16777216)%16777216;d.image=image||undefined;
       await i.deferUpdate();const message=await i.editReply(this.preview(key!,d));trackInteractionButtons(i,message);return message;
     }
     if(!i.isButton())return;

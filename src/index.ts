@@ -28,9 +28,11 @@ import {exceptionCards,replyWithError,setErrorChannels} from './ui/errors.js';
 import { UserError, redact, errorReport } from './errors.js';
 import { authorizeChannel } from './commands/delivery.js';
 import { promptSpecs, promptCard, needsPrompt, buildModal, handlePromptSubmit, openPrompt } from './commands/prompts.js';
+import {enableMenuActionItems} from './services/compat.js';
 
 requireToken();
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:noMentions});
+enableMenuActionItems(client);
 if(settings.production&&!settings.databaseUrl)throw new UserError('本番起動にはDATABASE_URLが必要です。');
 const store=new Store();
 try{await store.initialize();}catch(error){const report=errorReport(error,'database startup');await store.close();throw new UserError(`データベースの初期化に失敗しました。エラーID: ${report.id}`);}

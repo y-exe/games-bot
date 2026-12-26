@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {ActionRowBuilder,AttachmentBuilder,ButtonStyle,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,type ButtonInteraction,type ModalSubmitInteraction,type StringSelectMenuInteraction} from 'discord.js';
+import {ActionRowBuilder,AttachmentBuilder,ButtonStyle,LabelBuilder,MessageFlags,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,type ButtonInteraction,type ModalSubmitInteraction,type StringSelectMenuInteraction} from 'discord.js';
+import {colorPickerLabel,rawModal} from '../ui/components.js';
 import {Context} from './context.js';
 import {TextTemplates,templateId} from '../data/text-templates.js';
 import {initialTextStyle,presetTextStyle,validateTextStyle,hexColor,numberIn,toCustomTextStyle,type TextLayer} from '../data/text-style.js';
@@ -23,6 +24,12 @@ function form(key:string,action:string,title:string,fields:FormField[]) {
   return modal;
 }
 const pct=(n:number)=>String(Math.round(n*100));
+const hex=(value:number)=>`#${value.toString(16).padStart(6,'0')}`;
+const textRow=(id:string,label:string,value:string,max=100,required=true)=>({type:1,components:[{type:4,custom_id:id,label,style:1,value,max_length:max,required}]});
+const textLabel=(id:string,label:string,value:string,max=100,paragraph=false)=>new LabelBuilder().setLabel(label).setTextInputComponent(new TextInputBuilder().setCustomId(id).setStyle(paragraph?TextInputStyle.Paragraph:TextInputStyle.Short).setValue(value).setMaxLength(max).setRequired(true));
+const selectLabel=(id:string,label:string,options:{label:string;value:string;default?:boolean}[])=>new LabelBuilder().setLabel(label).setStringSelectMenuComponent(new StringSelectMenuBuilder().setCustomId(id).setMinValues(1).setMaxValues(1).addOptions(...options));
+const fieldValue=(i:ModalSubmitInteraction,id:string):{value?:string|number;values?:string[]}|undefined=>{const fields=i.fields as unknown as {getField?:(key:string)=>{value?:string|number;values?:string[]},getTextInputValue?:(key:string)=>string};if(typeof fields?.getField==='function'){try{return fields.getField(id);}catch{return undefined;}}const raw=fields?.getTextInputValue?.(id);return raw===undefined?undefined:{value:raw};};
+const colorValue=(i:ModalSubmitInteraction,id:string)=>{const field=fieldValue(i,id);return typeof field?.value==='number'?hex(field.value):field?.value;};
 export class TextStudio {
   private drafts=new Map<string,TextDraft>();
   constructor(private templates:TextTemplates,private worker:MediaWorker){}
@@ -88,27 +95,42 @@ export class TextStudio {
   private modal(i:ButtonInteraction,key:string,action:string,d:TextDraft) {
     const s=toCustomTextStyle(d.style),l=s.layers[d.selected];
     if(action==='edittext')return i.showModal(form(key,'settext','画像にする文字',[['text','文字（コンマ・改行で複数行）',d.text,200,true]]));
-    if(action==='paint')return i.showModal(form(key,'setpaint','塗り・背景',[
-      ['kind','塗り（単色 / グラデーション / 虹色）',{solid:'単色',gradient:'グラデーション',rainbow:'虹色'}[s.fill.kind]],
-      ['colors','カラーコード（グラデーションはコンマ区切り）',s.fill.colors.join(','),100],['angle','グラデーションの角度（90で縦方向）',String(s.fill.angle)],['background','背景色（空欄で透過）',s.background??''],['opacity','全体の不透明度（0〜100%）',pct(s.opacity)],
-    ]));
-    if(action==='format')return i.showModal(form(key,'setformat','書式・文字間隔・行間隔',[
-      ['italic','斜体（1=有効 / 0=無効）',s.italic?'1':'0'],['rotation','回転（-45〜45度）',String(s.rotation)],['skew','横方向の傾き（-0.6〜0.6）',String(s.skew)],['spacing','字間（マイナス値・小数も指定可）',String(s.spacing)],['lineheight','行間（0.6〜2.5）',String(s.lineHeight)],
-    ]));
-    if(action==='layout')return i.showModal(form(key,'setlayout','画像サイズ・配置',[
-      ['width','画像の幅（256〜1000px）',String(s.width)],['height','画像の高さ（256〜1000px）',String(s.height)],['padding','余白（0〜100px）',String(s.padding)],['fit','文字の比率（維持 / 引伸）',s.fit==='contain'?'維持':'引伸'],['align','複数行の位置（左 / 中央 / 右）',{left:'左',center:'中央',right:'右'}[s.align]],
-    ]));
+    if(action==='paint') {
+      const fillSelect=new LabelBuilder().setLabel('塗り').setStringSelectMenuComponent(new StringSelectMenuBuilder().setCustomId('kind').addOptions(
+        {label:'単色',value:'solid',default:s.fill.kind==='solid'},
+        {label:'グラデーション',value:'gradient',default:s.fill.kind==='gradient'},
+        {label:'虹色',value:'rainbow',default:s.fill.kind==='rainbow'}));
+      return i.showModal(rawModal(`txt:${key}:setpaint`,'塗り・背景',[
+        fillSelect,
+        s.fill.kind==='solid'
+          ?colorPickerLabel('塗りの色','colors',{default:Number.parseInt(s.fill.colors[0]!.slice(1),16)})
+          :textRow('colors','カラーコード（グラデーションはコンマ区切り）',s.fill.colors.join(',')),
+        textRow('angle','グラデーションの角度（90で縦方向）',String(s.fill.angle)),
+        textRow('background','背景色（空欄で透過）',s.background??'',7,false),
+        textRow('opacity','全体の不透明度（0〜100%）',pct(s.opacity)),
+      ]) as never);
+    }
+    if(action==='format')return i.showModal(new ModalBuilder().setCustomId(`txt:${key}:setformat`).setTitle('書式・文字間隔・行間隔').addComponents(
+      selectLabel('italic','斜体',[{label:'有効',value:'1',default:s.italic},{label:'無効',value:'0',default:!s.italic}]),
+      textLabel('rotation','回転（-45〜45度）',String(s.rotation)),textLabel('skew','横方向の傾き（-0.6〜0.6）',String(s.skew)),
+      textLabel('spacing','字間（マイナス値・小数も指定可）',String(s.spacing)),textLabel('lineheight','行間（0.6〜2.5）',String(s.lineHeight))));
+    if(action==='layout')return i.showModal(new ModalBuilder().setCustomId(`txt:${key}:setlayout`).setTitle('画像サイズ・配置').addComponents(
+      textLabel('width','画像の幅（256〜1000px）',String(s.width)),textLabel('height','画像の高さ（256〜1000px）',String(s.height)),textLabel('padding','余白（0〜100px）',String(s.padding)),
+      selectLabel('fit','文字の比率',[{label:'維持',value:'contain',default:s.fit==='contain'},{label:'引伸',value:'stretch',default:s.fit!=='contain'}]),
+      selectLabel('align','複数行の位置',[{label:'左',value:'left',default:s.align==='left'},{label:'中央',value:'center',default:s.align==='center'},{label:'右',value:'right',default:s.align==='right'}])));
     if(['addoutline','addshadow','editlayer'].includes(action)) {
       if(action==='editlayer'&&!l)throw new UserError('編集するレイヤーを選んでください。');
       if(action!=='editlayer'&&s.layers.length>=24)throw new UserError('レイヤーは合計24層までです。不要な層を削除してください。');
       const layer:TextLayer=action==='editlayer'?l!:action==='addoutline'?{kind:'outline',color:'#ffffff',width:6,opacity:1}:{kind:'shadow',color:'#000000',x:8,y:8,blur:0,spread:0,opacity:1};
       const apply=action==='editlayer'?`setlayer-${d.selected}`:layer.kind==='outline'?'newoutline':'newshadow';
-      if(layer.kind==='outline')return i.showModal(form(key,apply,'縁取りを設定',[
-        ['color','色（#ffffff）',layer.color],['width','この層の太さ（0.5〜60px）',String(layer.width)],['opacity','不透明度（0〜100%）',pct(layer.opacity)],
-      ]));
-      return i.showModal(form(key,apply,'影を設定',[
-        ['color','色（#000000）',layer.color],['x','横位置（-100〜100px）',String(layer.x)],['y','縦位置（-100〜100px）',String(layer.y)],['effects','ぼかし,広がり（0〜20,0〜40px）',`${layer.blur},${layer.spread}`],['opacity','不透明度（0〜100%）',pct(layer.opacity)],
-      ]));
+      if(layer.kind==='outline')return i.showModal(rawModal(`txt:${key}:${apply}`,'縁取りを設定',[
+        colorPickerLabel('色','color',{default:Number.parseInt(layer.color.slice(1),16)}),
+        textRow('width','この層の太さ（0.5〜60px）',String(layer.width)),textRow('opacity','不透明度（0〜100%）',pct(layer.opacity)),
+      ]) as never);
+      return i.showModal(rawModal(`txt:${key}:${apply}`,'影を設定',[
+        colorPickerLabel('色','color',{default:Number.parseInt(layer.color.slice(1),16)}),
+        textRow('x','横位置（-100〜100px）',String(layer.x)),textRow('y','縦位置（-100〜100px）',String(layer.y)),textRow('effects','ぼかし,広がり（0〜20,0〜40px）',`${layer.blur},${layer.spread}`),textRow('opacity','不透明度（0〜100%）',pct(layer.opacity)),
+      ]) as never);
     }
     if(action==='save'||action==='share')return i.showModal(form(key,action==='save'?'setsave':'setshare',action==='save'?'テンプレートを保存':'共有するテンプレートを保存',[
       ['name','テンプレート名（文字そのものは保存しません）',d.templateName??'マイテキスト',60],
@@ -124,20 +146,23 @@ export class TextStudio {
     const style=toCustomTextStyle(d.style);
     if(action==='setpaint') {
       const kinds:Record<string,'solid'|'gradient'|'rainbow'>={単色:'solid',solid:'solid',グラデーション:'gradient',gradient:'gradient',虹色:'rainbow',rainbow:'rainbow'};
-      const kind=kinds[value('kind')];if(!kind)throw new UserError('塗りは「単色」「グラデーション」「虹色」から選んでください。');
-      style.fill={kind,colors:value('colors').split(/[,、\s]+/).filter(Boolean).map(hexColor),angle:num('angle')};style.background=value('background')?hexColor(value('background')):null;style.opacity=num('opacity')/100;
+      const kind=kinds[fieldValue(i,'kind')?.values?.[0]??value('kind')];if(!kind)throw new UserError('塗りは「単色」「グラデーション」「虹色」から選んでください。');
+      const colorsRaw=colorValue(i,'colors')??'';if(!colorsRaw)throw new UserError('色を指定してください。');
+      style.fill={kind,colors:colorsRaw.split(/[,、\s]+/).filter(Boolean).map(hexColor),angle:num('angle')};style.background=value('background')?hexColor(value('background')):null;style.opacity=num('opacity')/100;
     } else if(action==='setformat') {
-      if(!['0','1'].includes(value('italic')))throw new UserError('斜体は1か0で指定してください。');
-      style.italic=value('italic')==='1';style.rotation=num('rotation');style.skew=num('skew');style.spacing=num('spacing');style.lineHeight=num('lineheight');
+      const italic=fieldValue(i,'italic')?.values?.[0]??value('italic');
+      if(!['0','1'].includes(italic))throw new UserError('斜体は1か0で指定してください。');
+      style.italic=italic==='1';style.rotation=num('rotation');style.skew=num('skew');style.spacing=num('spacing');style.lineHeight=num('lineheight');
     } else if(action==='setlayout') {
       const fit:Record<string,'contain'|'stretch'>={維持:'contain',contain:'contain',引伸:'stretch',stretch:'stretch'},align:Record<string,'left'|'center'|'right'>={左:'left',left:'left',中央:'center',center:'center',右:'right',right:'right'};
-      if(!fit[value('fit')]||!align[value('align')])throw new UserError('比率と配置の入力を確認してください。');
-      style.width=num('width');style.height=num('height');style.padding=num('padding');style.fit=fit[value('fit')]!;style.align=align[value('align')]!;
+      const fitV=fieldValue(i,'fit')?.values?.[0]??value('fit'),alignV=fieldValue(i,'align')?.values?.[0]??value('align');
+      if(!fit[fitV]||!align[alignV])throw new UserError('比率と配置の入力を確認してください。');
+      style.width=num('width');style.height=num('height');style.padding=num('padding');style.fit=fit[fitV]!;style.align=align[alignV]!;
     } else if(action==='newoutline'||action==='newshadow'||action.startsWith('setlayer-')) {
       const index=action.startsWith('setlayer-')?Number(action.slice(9)):-1;
       const original=index>=0?style.layers[index]:undefined;
       if(index>=0&&!original)throw new UserError('対象のレイヤーは削除されています。');
-      const color=hexColor(value('color')),opacity=num('opacity')/100;
+      const color=hexColor(colorValue(i,'color')??''),opacity=num('opacity')/100;
       let layer:TextLayer;
       if(action==='newoutline'||original?.kind==='outline')layer={kind:'outline',color,opacity,width:num('width')};
       else {

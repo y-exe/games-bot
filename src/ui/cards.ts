@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, SectionBuilder, ThumbnailBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, type StringSelectMenuBuilder } from 'discord.js';
 import { emoji } from './emojis.js';
+import { ThumbnailSize } from './components.js';
 import {noMentions} from './mentions.js';
 
 export type Status = 'success' | 'danger' | 'info' | 'warning' | 'pending';
@@ -12,13 +13,14 @@ export function button(id: string, label: string, style = ButtonStyle.Secondary,
   return b;
 }
 export const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
-export function card(title: string, body: string, status: Status = 'info', rows: CardRow[] = [], footer?: string, image?: string, thumbnail?:string,accent?:number,options:{repeatEmojis?:boolean;bodyRows?:CardRow[]}={}) {
+export function card(title: string, body: string, status: Status = 'info', rows: CardRow[] = [], footer?: string, image?: string, thumbnail?:string,accent?:number,options:{repeatEmojis?:boolean;bodyRows?:CardRow[];thumbnailSize?:ThumbnailSize;extras?:unknown[]}={}) {
   const container = new ContainerBuilder().setAccentColor(accent??colors[status]);
   const heading=`## ${emoji(`status_${status}`)} ${title}`;
   if(thumbnail) {
-    container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(heading)).setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbnail)));
+    container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(heading)).setThumbnailAccessory(new ThumbnailBuilder({...(options.thumbnailSize!==undefined?{size:options.thumbnailSize}:{})} as never).setURL(thumbnail)));
     if(body)container.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
   } else container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`${heading}${body?`\n${body}`:''}`));
+  for(const extra of options.extras??[])container.components.push(extra as never);
   if (image) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(image).setDescription(title)));
   if(footer)container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footer}`));
   const seen=new Set<string>();
@@ -28,7 +30,8 @@ export function card(title: string, body: string, status: Status = 'info', rows:
       const key=control.emoji.id??control.emoji.name!;
       if(seen.has(key)&&!options.repeatEmojis)delete control.emoji;else seen.add(key);
     }
-    container.addActionRowComponents(data);
+    // 生JSONを直接入れる (discord.js未対応の新コンポーネント型を壊さないため)。toJSONはthisを返し、複製後も正しく直列化できるようにする。
+    container.components.push(Object.assign(data,{toJSON(){return this;}}) as never);
   };
   for(const r of options.bodyRows??[])addRow(r);
   if(rows.length) {
@@ -39,19 +42,19 @@ export function card(title: string, body: string, status: Status = 'info', rows:
   return { flags: MessageFlags.IsComponentsV2 as const, components: [container], allowedMentions:noMentions };
 }
 export function errorCard(message: string) { return card('操作を確認してください', message.replace(/。(?!\n|$)/g,'。\n'), 'warning'); }
-type RawComponent=Record<string,unknown>&{type:number;components?:unknown[];custom_id?:string;disabled?:boolean};
+type RawComponent=Record<string,unknown>&{type:number;components?:unknown[];items?:unknown[];custom_id?:string;disabled?:boolean};
 export function disableRawButtons(components:readonly unknown[],match?:(customId:string)=>boolean):RawComponent[] {
+  // 出力は関数を持たない生JSONにする (structuredCloneやREST送信で安全に扱えるように)。
+  const plain=(value:unknown):RawComponent=>{const clone={...(value as RawComponent)};delete clone.toJSON;return clone;};
   return components.map(component=>{
     const value=component as {toJSON?:()=>unknown};
-    const data=(typeof value.toJSON==='function'?value.toJSON():component) as RawComponent;
-    if(Array.isArray(data.components))return {...data,components:disableRawButtons(data.components,match)};
+    const data=plain(typeof value.toJSON==='function'?value.toJSON():component);
+    if(Array.isArray(data.components)||Array.isArray(data.items)) {
+      if(Array.isArray(data.components))data.components=disableRawButtons(data.components,match);
+      if(Array.isArray(data.items))data.items=disableRawButtons(data.items,match);
+      return data;
+    }
     if([2,3,5,6,7,8].includes(data.type)&&typeof data.custom_id==='string'&&(!match||match(data.custom_id)))return {...data,disabled:true};
     return data;
   });
-}
-export function disableCardControls(payload:ReturnType<typeof card>) {
-  return {...payload,components:payload.components.map(container=>{
-    const data=container.toJSON();
-    return new ContainerBuilder({...data,components:data.components.map(component=>component.type===1?{...component,components:component.components.map(control=>({...control,disabled:true}))}:component)});
-  })};
 }

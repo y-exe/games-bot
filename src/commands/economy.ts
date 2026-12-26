@@ -6,6 +6,7 @@ import { ButtonStyle, MessageFlags, type ButtonInteraction, type Guild, type Mes
 import { Store } from '../data/store.js';
 import { jstDate } from '../data/store.js';
 import { card, button, row } from '../ui/cards.js';
+import { collapsible } from '../ui/components.js';
 import { Context, positiveAmount } from './context.js';
 import { emoji } from '../ui/emojis.js';
 import {loginForecast,loginDay,loginReward,loginMilestoneBonus,nextLoginTime} from '../data/login.js';
@@ -31,10 +32,10 @@ function loginCard(result:Awaited<ReturnType<Store['login']>>,owner:string,now=n
     ...(milestone?[`**連続ログイン特典** · 上の報酬に **+${formatAmount(milestone)}pt** 込み`]:[]),
     '**翌日0時の徴収** · **免除**',
     `**次回の受取** · <t:${next}:F> · <t:${next}:R>`,
-    '-# 連続日数とサーバー内順位でボーナスが増えます(5日目+50pt / 10日目+100pt · 以降は1日目に戻る)。',
-    '-# 借金中は生活保護(借金の5〜10.9% · 上限1,000pt)を上乗せ。まれに借金の30〜50%を返す大当たり。',
   ].join('\n');
-  return card(result.received?'ログインボーナス':'ログイン済み',body,result.received?'success':'warning',[row(button(`eco:future:${owner}`,'今後のログボ',ButtonStyle.Secondary,emoji('status_info')))],undefined,undefined,undefined,result.received?0xf1c40f:0xe67e22);
+  return card(result.received?'ログインボーナス':'ログイン済み',body,result.received?'success':'warning',[row(button(`eco:future:${owner}`,'今後のログボ',ButtonStyle.Secondary,emoji('status_info')))],undefined,undefined,undefined,result.received?0xf1c40f:0xe67e22,{extras:[collapsible({label:'ボーナスの仕組み',description:'連続日数・順位ボーナスと生活保護について',components:[
+    '-# 連続日数とサーバー内順位でボーナスが増えます(5日目+50pt / 10日目+100pt · 以降は1日目に戻る)。\n-# 借金中は生活保護(借金の5〜10.9% · 上限1,000pt)を上乗せ。まれに借金の30〜50%を返す大当たり。',
+  ]})]});
 }
 export function loginForecastCard(account:{lastLogin:string|null;consecutive:number;points?:bigint}|undefined,rank:number,owner:string,now=new Date()) {
   const last=account?.lastLogin??null,consecutive=account?.consecutive??0;
@@ -44,7 +45,7 @@ export function loginForecastCard(account:{lastLogin:string|null;consecutive:num
   const today=pending?`**今日の未受取** · **\`+${formatAmount(loginReward(days,rank))}pt\`**（${days}日目）\n-# 下のボタンで今日の分を受け取れます。`:`**次回の受取** · <t:${next}:F> · <t:${next}:R>`;
   const exemption=`**翌日0時の徴収** · ${pending?'今日の受取で免除':'**免除**'}`;
   const welfare=account?.points!==undefined&&account.points<0n?'\n-# 借金中は生活保護(借金の5〜10.9% · 上限1,000pt)を上乗せ。まれに借金の30〜50%を返す大当たりも。':'';
-  return card('今後のログインボーナス',`**現在のサーバー内順位** · \`${rank>0?`${rank}位`:'圏外'}\`\n${today}\n${exemption}\n\n**今後7日間の報酬**\n${upcoming.map(d=>`> **${d.offset===1?'明日':`${d.offset}日後`}**（${d.date.slice(5)} / ${d.days}日目） · **\`+${formatAmount(d.points)}pt\`**`).join('\n')}\n-# 今日から毎日受け取り、現在の順位が続く場合の予測です。\n-# 順位の変動や受取忘れで報酬は変わります。${welfare}`,'info',pending?[row(button(`eco:login:${owner}`,'今日のログボを受け取る',ButtonStyle.Success,emoji('status_success')))]:[],undefined,undefined,undefined,0x1abc9c);
+  return card('今後のログインボーナス',`**現在のサーバー内順位** · \`${rank>0?`${rank}位`:'圏外'}\`\n${today}\n${exemption}\n\n**今後7日間の報酬**\n${upcoming.map(d=>`> **${d.offset===1?'明日':`${d.offset}日後`}**（${d.date.slice(5)} / ${d.days}日目） · **\`+${formatAmount(d.points)}pt\`**`).join('\n')}\n-# 今日から毎日受け取り、現在の順位が続く場合の予測です。\n-# 順位の変動や受取忘れで報酬は変わります。`,'info',pending?[row(button(`eco:login:${owner}`,'今日のログボを受け取る',ButtonStyle.Success,emoji('status_success')))]:[],undefined,undefined,undefined,0x1abc9c,{extras:welfare?[collapsible({label:'借金中の生活保護について',components:['-# 借金中は生活保護(借金の5〜10.9% · 上限1,000pt)を上乗せ。まれに借金の30〜50%を返す大当たりも。']})]:[]});
 }
 export class Economy {
   private repeats=new Map<string,{owner:string;amount:string;channelId:string;expires:number}>();
