@@ -39,7 +39,8 @@ test('infoに参加順・ポイント・ログイン・画像リンクを表示�
   const result=(await utility('info',ctx,store,new Set())).components[0].toJSON();
   const text=JSON.stringify(result);
   assert.ok(text.includes('**参加順** · **2 / 3人**'));assert.ok(text.includes('12,345pt'));assert.ok(text.includes('2位'));assert.ok(text.includes('4日'));
-  assert.ok(text.includes('ほか5件'));assert.ok(text.includes('<@&1019>'));assert.ok(!text.includes('<@&1000>'));
+  assert.ok(text.includes('ほか5件'));assert.ok(text.includes('<@&1019>'));
+  assert.ok(text.includes('ロール一覧 (20件)'));assert.ok(text.includes('<@&1000>'));
   const buttons=result.components.flatMap(component=>component.components??[]).filter(component=>component.type===2);
   assert.deepEqual(buttons.map(button=>button.label),['アバターを見る','バナーを見る']);assert.ok(buttons.every(button=>button.style===5));
   assert.match(result.components.at(-1).content,/利用規約.*プライバシーポリシー/);

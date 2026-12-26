@@ -143,7 +143,7 @@ export class Economy {
       const count=account?.gambleDate===jstDate()?account.gambleCount:0;
       if(balance>0n&&count>=5)throw new UserError('今日は5回プレイ済みです。betで遊べます。');
       const {min,max}=stakeBounds(balance),stakeRange=min===max?`${formatAmount(min)}pt`:`${formatAmount(min)}〜${formatAmount(max)}pt`;
-      body=`**現在のポイント** · \`${formatAmount(balance)}pt\`\n**賭け金の範囲** · **${stakeRange}**\n**本日の残り** · ${balance>0n?`**${5-count} / 5回**`:'**無制限（救済措置）**'}\n\n**ギャンブルの仕組み**\n- 賭け金・倍率はランダム。\n- 倍率は **±1.51〜10.00倍**(当たり約71%)。\n- プラス残高は **1日5回**、借金中は **回数無制限**。\n-# 借金中の賭け金は借金の5〜12.5%の帯から抽選し、高めが出やすい(低めに外れることもある)。倍率の上限も完済に必要な倍率まで下がるため、プラス側に飛び越えません。\n-# ポイント変動 = 賭け金 × 倍率 − 賭け金`;
+      body=`**現在のポイント** · \`${formatAmount(balance)}pt\`\n**賭け金の範囲** · **${stakeRange}**\n**本日の残り** · ${balance>0n?`**${5-count} / 5回**`:'**無制限（救済措置）**'}\n-# 賭け金・倍率はランダム。プラス残高は1日5回、借金中は回数無制限。`;
     } else {
       const balance=await this.store.balance(ctx.user.id);
       if(balance>=0n)throw new UserError('借金していないので破産できません。');
@@ -158,7 +158,10 @@ export class Economy {
     await this.expire();
     for(const [k,v] of this.details)if(v.expires<Date.now())this.details.delete(k);
     this.confirms.set(key,data);
-    const message=await ctx.send(card(name==='give'?'送金を確認':name==='bankrupt'?'自己破産の確認':'ハイリスクギャンブル',body,'warning',[row(button(`eco:confirm:${key}`,name==='give'?'送金する':name==='bankrupt'?'破産する':'実行する',ButtonStyle.Danger),button(`eco:cancel:${key}`,'キャンセル',ButtonStyle.Secondary),...(name==='gamble'?[button(`eco:mechanism:${key}`,'仕組み',ButtonStyle.Secondary,'⚙️')]:[]))], '確認は60秒以内'));
+    const gambleRules=name==='gamble'?[collapsible({label:'ギャンブルの仕組み',description:'倍率の抽選と賭け金の決まり',components:[`- 倍率は **±1.51〜10.00倍** の抽選(当たり約71%)。
+- 借金中の賭け金は借金の5〜12.5%の帯から抽選し、高めが出やすい(低めに外れることもある)。倍率の上限も完済に必要な倍率まで下がるため、プラス側に飛び越えません。
+-# ポイント変動 = 賭け金 × 倍率 − 賭け金`]})]:[];
+    const message=await ctx.send(card(name==='give'?'送金を確認':name==='bankrupt'?'自己破産の確認':'ハイリスクギャンブル',body,'warning',[row(button(`eco:confirm:${key}`,name==='give'?'送金する':name==='bankrupt'?'破産する':'実行する',ButtonStyle.Danger),button(`eco:cancel:${key}`,'キャンセル',ButtonStyle.Secondary),...(name==='gamble'?[button(`eco:mechanism:${key}`,'仕組み',ButtonStyle.Secondary,'⚙️')]:[]))], '確認は60秒以内',undefined,undefined,undefined,{extras:gambleRules}));
     data.message=message;return message;
   }
   private async edit(i:ButtonInteraction,payload:ReturnType<typeof card>,update=false) {

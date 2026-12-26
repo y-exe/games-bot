@@ -12,6 +12,7 @@ import {request, cachedFetch, weather, type Forecast } from '../services/network
 import { Store } from '../data/store.js';
 import { conversationSummary,conversationAnswer,parseSummaryMinutes } from '../services/conversation.js';
 import {summaryCard,summaryAction,summaryAskModal,summaryAnswerCard} from '../ui/summary.js';
+import {collapsible} from '../ui/components.js';
 import {commandSyncApi,syncSlashCommands} from '../services/command-sync.js';
 import {settings} from '../config.js';
 import {suddenDeath} from '../ui/sudden-death.js';
@@ -39,7 +40,8 @@ export async function syncCommands(ctx:Context) {
 }
 export const timezones:Record<string,string>={JP:'Asia/Tokyo',US:'America/New_York',GB:'Europe/London',UK:'Europe/London',CN:'Asia/Shanghai',KR:'Asia/Seoul',TW:'Asia/Taipei',AU:'Australia/Sydney',DE:'Europe/Berlin',FR:'Europe/Paris',RU:'Europe/Moscow',BR:'America/Sao_Paulo',IN:'Asia/Kolkata',CA:'America/Toronto',SG:'Asia/Singapore'};
 export function timeHelpCard() {
-  return card('Timeコマンド · 国コード一覧',`**国・地域コード → 都市**\n${Object.entries(timezones).sort(([a],[b])=>a.localeCompare(b)).map(([code,tz])=>`- \`${code}\` · ${tz.split('/').at(-1)!.replaceAll('_',' ')}`).join('\n')}\n-# 例: time US`);
+  const list=Object.entries(timezones).sort(([a],[b])=>a.localeCompare(b)).map(([code,tz])=>`- \`${code}\` · ${tz.split('/').at(-1)!.replaceAll('_',' ')}`).join('\n');
+  return card('Timeコマンド · 国コード一覧',`\`time 国コード\` でその地域の現在時刻を表示します。\n-# 例: time US`,'info',[],undefined,undefined,undefined,undefined,{extras:[collapsible({label:'使える国・地域コード',description:`${Object.keys(timezones).length}件 · 展開で全件表示`,components:[list]})]});
 }
 export function timeCard(code:string) {
   const tz=timezones[code];
@@ -127,7 +129,7 @@ export async function utility(name:string,ctx:Context,store:Store,allowed:Set<st
       ...(member?.joinedTimestamp?[`**サーバー参加** · <t:${Math.floor(member.joinedTimestamp/1000)}:D> · <t:${Math.floor(member.joinedTimestamp/1000)}:R>`]:[]),
       ...(joinedOrder>0?[`**参加順** · **${joinedOrder.toLocaleString()} / ${ctx.guild!.memberCount.toLocaleString()}人**`]:[]),
       ...(boostDisplay?[`**ブースト継続** · ${boostDisplay}（このサーバー）`]:[]),
-      ...(roleList.length?[`**ロール (${roleList.length})** · ${roleList.slice(0,15).join(' ')}${roleList.length>15?` ほか${roleList.length-15}件`:''}`]:[]),
+      ...(roleList.length?[`**ロール (${roleList.length})** · ${roleList.slice(0,15).join(' ')}${roleList.length>15?` ほか${roleList.length-15}件（下で全件表示）`:''}`]:[]),
     ].join('\n'),account?[
       `**Bot内ポイント** · **${formatAmount(account.points)}pt**${rank?` · ${rank.toLocaleString()}位`:''}`,
       `**連続ログイン** · ${account.consecutive}日${account.lastLogin?` · 最終 ${account.lastLogin}`:''}`,
@@ -135,7 +137,8 @@ export async function utility(name:string,ctx:Context,store:Store,allowed:Set<st
     if(!profile.complete||!member)sections.push('-# 一部のプロフィール情報を取得できませんでした。時間をおいて確認してください。');
     const links=[new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('アバターを見る').setURL(member?.displayAvatarURL({size:1024})??user.displayAvatarURL({size:1024}))];
     const banner=user.bannerURL?.({size:1024});if(banner)links.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('バナーを見る').setURL(banner));
-    return ctx.send(profileCard(`${member?.displayName??user.globalName??user.username} の情報`,summary,sections.join('\n\n'),member?.displayAvatarURL({size:256})??user.displayAvatarURL({size:256}),[row(...links)],member?.displayColor||undefined));
+    const roleExtras=roleList.length>15?[collapsible({label:`ロール一覧 (${roleList.length}件)`,description:'付与されている全ロールを表示',components:[roleList.join(' ')]})]:[];
+    return ctx.send(profileCard(`${member?.displayName??user.globalName??user.username} の情報`,summary,sections.join('\n\n'),member?.displayAvatarURL({size:256})??user.displayAvatarURL({size:256}),[row(...links)],member?.displayColor||undefined,roleExtras));
   }
   if(name==='totusi') {
     return ctx.send(card('突然の死',suddenDeath(ctx.slash?.options.getString('text')??ctx.args.join(' ')),'success',[],undefined,undefined,undefined,0x95a5a6));
