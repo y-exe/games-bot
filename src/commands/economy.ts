@@ -161,7 +161,7 @@ export class Economy {
     const gambleRules=name==='gamble'?[collapsible({label:'ギャンブルの仕組み',description:'倍率の抽選と賭け金の決まり',components:[`- 倍率は **±1.51〜10.00倍** の抽選(当たり約71%)。
 - 借金中の賭け金は借金の5〜12.5%の帯から抽選し、高めが出やすい(低めに外れることもある)。倍率の上限も完済に必要な倍率まで下がるため、プラス側に飛び越えません。
 -# ポイント変動 = 賭け金 × 倍率 − 賭け金`]})]:[];
-    const message=await ctx.send(card(name==='give'?'送金を確認':name==='bankrupt'?'自己破産の確認':'ハイリスクギャンブル',body,'warning',[row(button(`eco:confirm:${key}`,name==='give'?'送金する':name==='bankrupt'?'破産する':'実行する',ButtonStyle.Danger),button(`eco:cancel:${key}`,'キャンセル',ButtonStyle.Secondary),...(name==='gamble'?[button(`eco:mechanism:${key}`,'仕組み',ButtonStyle.Secondary,'⚙️')]:[]))], '確認は60秒以内',undefined,undefined,undefined,{extras:gambleRules}));
+    const message=await ctx.send(card(name==='give'?'送金を確認':name==='bankrupt'?'自己破産の確認':'ハイリスクギャンブル',body,'warning',[row(button(`eco:confirm:${key}`,name==='give'?'送金する':name==='bankrupt'?'破産する':'実行する',ButtonStyle.Danger),button(`eco:cancel:${key}`,'キャンセル',ButtonStyle.Secondary),...(name==='gamble'?[button(`eco:mechanism:${key}`,'仕組み',ButtonStyle.Secondary,'⚙️')]:[]))],undefined,undefined,undefined,undefined,{extras:gambleRules}));
     data.message=message;return message;
   }
   private async edit(i:ButtonInteraction,payload:ReturnType<typeof card>,update=false) {

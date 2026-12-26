@@ -1,5 +1,5 @@
-import {ButtonBuilder,ButtonStyle,MessageFlags,type ButtonInteraction} from 'discord.js';
-import {collapsible,overflowRow,menuAction} from '../ui/components.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,type ButtonInteraction} from 'discord.js';
+import {collapsible,overflowMenu,menuAction} from '../ui/components.js';
 import {card,row,button,type CardRow} from '../ui/cards.js';
 import {emoji} from '../ui/emojis.js';
 import {commands} from './definitions.js';
@@ -15,10 +15,10 @@ const docsPages:Record<string,{label:string;path:string}>={
   media:{label:'画像・音声の使い方',path:'guide/media.md'},
   utility:{label:'便利機能の使い方',path:'guide/utility.md'},
 };
-function docsOverflowRow(selected:string):CardRow {
+function docsMenu(selected:string) {
   const pages=Object.entries(docsPages).map(([key,page])=>menuAction(page.label,{url:`https://github.com/y-exe/games-bot/blob/main/docs/${page.path}`}));
   pages.push(menuAction('利用規約',{url:'https://github.com/y-exe/games-bot/blob/main/TERMS_OF_SERVICE.md'}),menuAction('プライバシーポリシー',{url:'https://github.com/y-exe/games-bot/blob/main/PRIVACY_POLICY.md'}));
-  return overflowRow({label:`Docs · ${docsPages[selected]?.label??docsPages.home!.label}`,items:pages}) as never;
+  return overflowMenu({label:`Docs · ${docsPages[selected]?.label??docsPages.home!.label}`,items:pages});
 }
 function gameHelpText() {
   const games=[
@@ -34,7 +34,7 @@ function gameHelpText() {
 }
 
 export function commandListCard(ownerId?:string) {
-  return card('杉山啓太Bot · 全コマンド一覧',commands.map(command=>`- \`${['help','imakita'].includes(command.name)?`/${command.name}`:command.name}\` · ${command.description}`).join('\n')+'\n-# `/help` と `/imakita` だけスラッシュ対応。他はチャットへの直接入力で使い、日本語の別名にも対応しています。','info',[row(button(`help:home:${ownerId??''}`,'カテゴリに戻る',ButtonStyle.Secondary,emoji('status_info')))],undefined,undefined,undefined,undefined,{bodyRows:[docsOverflowRow('home')]});
+  return card('杉山啓太Bot · 全コマンド一覧',commands.map(command=>`- \`${['help','imakita'].includes(command.name)?`/${command.name}`:command.name}\` · ${command.description}`).join('\n')+'\n-# `/help` と `/imakita` だけスラッシュ対応。他はチャットへの直接入力で使い、日本語の別名にも対応しています。','info',[new ActionRowBuilder().addComponents(button(`help:home:${ownerId??''}`,'カテゴリに戻る',ButtonStyle.Secondary,emoji('status_info')),docsMenu('home') as never) as never]);
 }
 export function help(category='home',ownerId?:string) {
   if(category==='all')return commandListCard(ownerId);
@@ -49,8 +49,8 @@ export function help(category='home',ownerId?:string) {
   const selected=Object.hasOwn(content,category)?category:'home';
   return card('杉山啓太Bot · 使い方',content[selected]!,'info',[
     row(...categories.map(([key,label,icon])=>button(`help:${key}:${ownerId??''}`,label,selected===key?ButtonStyle.Primary:ButtonStyle.Secondary,icon,selected===key))),
-    row(button(`help:all:${ownerId??''}`,'コマンド一覧',ButtonStyle.Success,'📋')),
-  ],undefined,undefined,undefined,undefined,{bodyRows:[docsOverflowRow(selected)],extras:selected==='economy'?[collapsible({label:'徴収と生活保護の詳細',description:'翌日0時の累進徴収と借金中の生活保護',components:['**ログボを受け取ると翌日0時の徴収が免除。** 未受取なら1万ptから累進徴収。136万超の部分は5%、178万超の部分は6%。','借金中は受取時に生活保護(借金の5〜約10.9%から抽選 · 上限1,000pt)が上乗せされます。低めに外れることもあり、まれに借金の30〜50%を一気に返せる大当たりが出ます。','-# ポイントはこのBot内のゲーム用です。']})]:[]});
+    new ActionRowBuilder().addComponents(button(`help:all:${ownerId??''}`,'コマンド一覧',ButtonStyle.Success,'📋'),docsMenu(selected) as never) as never,
+  ],undefined,undefined,undefined,undefined,{extras:selected==='economy'?[collapsible({label:'徴収と生活保護の詳細',description:'翌日0時の累進徴収と借金中の生活保護',components:['**ログボを受け取ると翌日0時の徴収が免除。** 未受取なら1万ptから累進徴収。136万超の部分は5%、178万超の部分は6%。','借金中は受取時に生活保護(借金の5〜約10.9%から抽選 · 上限1,000pt)が上乗せされます。低めに外れることもあり、まれに借金の30〜50%を一気に返せる大当たりが出ます。','-# ポイントはこのBot内のゲーム用です。']})]:[]});
 }
 export async function handleHelp(i:ButtonInteraction){
   const [,category,ownerId]=i.customId.split(':');

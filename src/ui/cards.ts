@@ -35,7 +35,9 @@ export function card(title: string, body: string, status: Status = 'info', rows:
   };
   for(const r of options.bodyRows??[])addRow(r);
   if(rows.length) {
-    container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+    // 直前が折りたたみ (type 24) の場合は自前の区切り線があるので追加しない
+    const last=container.components.at(-1) as {type?:number}|undefined;
+    if(last?.type!==24)container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
     for(const r of rows)addRow(r);
   }
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(legalFooter));
