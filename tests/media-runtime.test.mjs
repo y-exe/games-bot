@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { MediaWorker } from '../src/services/media.ts';
 import { MediaWorker as CompiledMediaWorker } from '../dist/services/media.js';
+import { MediaWorker } from '../src/services/media.ts';
 
 test('BunのWorkerでCanvasとsharpを使う文字画像を生成できる', async () => {
   const worker = new MediaWorker();
@@ -13,7 +13,9 @@ test('BunのWorkerでCanvasとsharpを使う文字画像を生成できる', asy
       assert.equal(metadata.format, 'png');
       assert.ok(metadata.width > 0 && metadata.height > 0);
     }
-  } finally { await worker.close(); }
+  } finally {
+    await worker.close();
+  }
 });
 
 test('本番と同じビルド済みWorkerでもBunで画像を生成できる', async () => {
@@ -21,5 +23,7 @@ test('本番と同じビルド済みWorkerでもBunで画像を生成できる',
   try {
     const output = await worker.run({ kind: 'text1', text: '永AWV', square: true });
     assert.equal((await sharp(output).metadata()).format, 'png');
-  } finally { await worker.close(); }
+  } finally {
+    await worker.close();
+  }
 });

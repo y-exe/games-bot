@@ -34,6 +34,15 @@ bun run test:security
 これらの自動テストではDiscordへの投稿や有料APIの呼び出しを行いません。
 ボタンの期限・無効化・再起動時の復元は `tests/button-expiry.test.mjs` で時刻を進めて検証します。
 
+## 静的解析
+
+Biomeで整形とlintを行います。設定は `biome.json`、対象は `src/`・`tests/`・`scripts/` です。
+
+```sh
+bun run lint    # 整形漏れ・lint違反の確認
+bun run format  # 自動整形
+```
+
 ## Discord上で確認
 
 テストBot・テストサーバーを設定して `bun run dev` で起動します。`READY` の環境が `local`、アカウントがテストBotであることを確認します。

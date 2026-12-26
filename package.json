@@ -15,7 +15,9 @@
     "emojis": "bun --no-env-file scripts/sync-emojis.ts",
     "doctor": "bun --no-env-file scripts/doctor.ts",
     "data:snapshot": "bun --no-env-file scripts/snapshot-data.ts",
-    "test:security": "bun --no-env-file test --timeout 30000 tests/*.test.mjs"
+    "test:security": "bun --no-env-file test --timeout 30000 tests/*.test.mjs",
+    "lint": "biome check src tests scripts",
+    "format": "biome format --write src tests scripts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.10",
@@ -26,6 +28,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@electric-sql/pglite": "^0.5.9",
     "@types/bun": "^1.4.3",
     "@types/node": "^22.18.0",

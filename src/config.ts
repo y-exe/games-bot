@@ -1,6 +1,6 @@
-import {UserError} from './errors.js';
-import { config } from 'dotenv';
 import { resolve } from 'node:path';
+import { config } from 'dotenv';
+import { UserError } from './errors.js';
 
 const production = process.env.BOT_ENV === 'production';
 config({ path: production ? '.env' : '.env.local', quiet: true });
@@ -16,8 +16,18 @@ export const settings = {
   errorLogChannelId: process.env.ERROR_LOG_CHANNEL_ID ?? '',
   deepseekKey: process.env.DEEPSEEK_API_KEY ?? '',
   voicevoxKey: process.env.VOICEVOX_API_KEY ?? '',
-  voiceGuildIds: new Set((process.env.VOICE_GUILD_IDS??(production?'':process.env.TEST_GUILD_ID??'')).split(',').map(id=>id.trim()).filter(Boolean)),
-  globalRankHiddenGuildIds: new Set((process.env.GLOBAL_RANKING_HIDE_GUILD_IDS??'').split(',').map(id=>id.trim()).filter(Boolean)),
+  voiceGuildIds: new Set(
+    (process.env.VOICE_GUILD_IDS ?? (production ? '' : (process.env.TEST_GUILD_ID ?? '')))
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  ),
+  globalRankHiddenGuildIds: new Set(
+    (process.env.GLOBAL_RANKING_HIDE_GUILD_IDS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  ),
   rvcPython: process.env.RVC_PYTHON || (production ? 'python' : resolve('.rvc/Scripts/python.exe')),
   rvcRoot: resolve(process.env.RVC_ROOT || (production ? '/opt/rvc' : '.local/rvc')),
   rvcAssets: resolve(process.env.RVC_ASSETS || (production ? '/app/rvc-assets' : '.local/rvc-assets')),
